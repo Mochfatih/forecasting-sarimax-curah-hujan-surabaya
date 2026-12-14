@@ -10,8 +10,8 @@ import plotly.express as px
 # 1. KONFIGURASI HALAMAN
 # ==============================================================================
 st.set_page_config(
-    page_title="Peramalan SARIMAX Curah Hujan Surabaya",
-    page_icon="🌦️",
+    page_title="Peramalan Curah Hujan Surabaya — SARIMAX",
+    page_icon="🌧️",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -19,63 +19,61 @@ st.set_page_config(
 st.markdown("""
 <style>
     .block-container {
-        padding-top: 1.2rem;
+        padding-top: 1.5rem;
         padding-bottom: 2.5rem;
+        max-width: 1280px;
     }
-    .hero-banner {
-        background: linear-gradient(135deg, #0f172a 0%, #0369a1 60%, #0d9488 100%);
-        padding: 20px 26px;
-        border-radius: 12px;
-        color: #ffffff;
-        margin-bottom: 1.2rem;
-        box-shadow: 0 4px 12px rgba(3, 105, 161, 0.16);
+    .page-header {
+        border-bottom: 1px solid #e2e8f0;
+        padding-bottom: 14px;
+        margin-bottom: 20px;
     }
-    .hero-title {
-        font-size: 1.55rem;
-        font-weight: 800;
+    .page-title {
+        font-size: 1.65rem;
+        font-weight: 700;
+        color: #0f172a;
         margin: 0 0 4px 0;
     }
-    .hero-subtitle {
-        font-size: 0.9rem;
-        color: #e0f2fe;
+    .page-sub {
+        font-size: 0.92rem;
+        color: #475569;
         margin: 0;
     }
-    .stat-box {
-        background: #ffffff;
+    .kpi-box {
+        background-color: #f8fafc;
         border: 1px solid #e2e8f0;
-        border-top: 4px solid #0284c7;
         border-radius: 10px;
-        padding: 14px 16px;
-        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+        padding: 16px 18px;
     }
-    .stat-box.teal { border-top-color: #0d9488; }
-    .stat-box.indigo { border-top-color: #4f46e5; }
-    .stat-box.amber { border-top-color: #d97706; }
-    .stat-label {
-        font-size: 0.74rem;
-        font-weight: 700;
+    .kpi-title {
+        font-size: 0.76rem;
+        font-weight: 600;
         color: #64748b;
         text-transform: uppercase;
         letter-spacing: 0.04em;
+        margin-bottom: 6px;
     }
-    .stat-num {
-        font-size: 1.35rem;
-        font-weight: 800;
+    .kpi-num {
+        font-size: 1.4rem;
+        font-weight: 700;
         color: #0f172a;
-        margin: 4px 0;
+        margin-bottom: 4px;
     }
-    .stat-desc {
-        font-size: 0.77rem;
+    .kpi-note {
+        font-size: 0.78rem;
         color: #475569;
     }
-    .formula-box {
-        background-color: #f0f9ff;
-        border: 1px solid #bae6fd;
-        border-radius: 8px;
+    .eq-box {
+        background-color: #f8fafc;
+        border-left: 3px solid #2563eb;
+        border-top: 1px solid #e2e8f0;
+        border-right: 1px solid #e2e8f0;
+        border-bottom: 1px solid #e2e8f0;
+        border-radius: 6px;
         padding: 12px 16px;
         font-size: 0.88rem;
-        color: #0c4a6e;
-        margin-bottom: 12px;
+        color: #1e293b;
+        margin-bottom: 16px;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -85,7 +83,7 @@ st.markdown("""
 # 2. DATASET DEFAULT SURABAYA (2021-2025) & PARSER UPLOAD OPSIONAL
 # ==============================================================================
 @st.cache_data
-def get_default_surabaya_data():
+def load_default_data():
     raw_data = [
         (2021, 1, 463.64, 89.87, 25.22, 2.14), (2021, 2, 503.54, 91.15, 25.02, 2.88),
         (2021, 3, 317.96, 87.72, 25.50, 1.80), (2021, 4, 101.51, 84.58, 25.92, 2.06),
@@ -147,7 +145,7 @@ def parse_uploaded_file(uploaded_file):
 
     req_cols = ["Tahun", "Bulan", "Y", "X1", "X2", "X3"]
     if not all(c in df_raw.columns for c in req_cols):
-        raise ValueError("Kolom wajib tidak lengkap. Harus ada: Tahun, Bulan, Y, X1, X2, X3.")
+        raise ValueError("Kolom wajib tidak lengkap. Pastikan ada: Tahun, Bulan, Y, X1, X2, X3.")
 
     df = df_raw[req_cols].copy()
     df["Tahun"] = df["Tahun"].ffill()
@@ -166,7 +164,7 @@ def parse_uploaded_file(uploaded_file):
 
 
 # ==============================================================================
-# 3. FUNGSI KOMPUTASI SARIMAX (IDENTIK PERHITUNGAN MANUAL EXCEL)
+# 3. ENGINE KOMPUTASI SARIMAX (SESUAI PERHITUNGAN MANUAL EXCEL)
 # ==============================================================================
 def uji_adf_manual(series, n_train):
     y = np.asarray(series[:n_train], dtype=float)
@@ -322,129 +320,78 @@ def ramal_h_bulan(Y_hist, X_hist, X_fut, model_res, horizon=12, s=12):
 
 
 # ==============================================================================
-# 4. HEADER BANNER UTAMA
-# ==============================================================================
-st.markdown("""
-<div class="hero-banner">
-    <div class="hero-title">🌦️ Dashboard Peramalan Curah Hujan Kota Surabaya (SARIMAX)</div>
-    <div class="hero-subtitle">
-        Pemodelan Time Series dengan Variabel Eksogen Kelembapan Udara (X₁), Temperatur Udara (X₂), dan Kecepatan Angin (X₃)
-    </div>
-</div>
-""", unsafe_allow_html=True)
-
-
-# ==============================================================================
-# 5. SIDEBAR DINAMIS (DEFAULT DATASET AKTIF + UPLOAD OPSIONAL + INPUT DINAMIS)
+# 4. SIDEBAR RINGKAS & DINAMIS (HANYA KONTROL YANG DIPERLUKAN)
 # ==============================================================================
 with st.sidebar:
-    st.header("🎛️ Panel Kontrol & Simulator")
+    st.header("Pengaturan Model")
 
-    # A. Sumber Dataset (Default langsung jalan, upload bersifat opsional)
-    st.subheader("1. Sumber Dataset (Opsional)")
+    # 1. Dataset (Default aktif, upload bersifat opsional)
     uploaded_file = st.file_uploader(
-        "Unggah Dataset Lain (.xlsx / .csv)",
+        "Unggah Dataset Lain (Opsional)",
         type=["xlsx", "csv"],
-        help="Biarkan kosong untuk memakai dataset Surabaya 2021–2025 bawaan. Format kolom: Tahun, Bulan, Y, X1, X2, X3"
+        help="Kosongkan untuk memakai data Surabaya 2021–2025 bawaan. Kolom wajib: Tahun, Bulan, Y, X1, X2, X3"
     )
 
     if uploaded_file is not None:
         try:
             df = parse_uploaded_file(uploaded_file)
-            dataset_label = f"File Unggahan: `{uploaded_file.name}`"
-            st.success(f"Menggunakan file unggahan ({len(df)} bulan)")
+            dataset_info = f"File unggahan: {uploaded_file.name}"
         except Exception as e:
-            st.error(f"Error membaca file: {e}. Kembali ke data bawaan.")
-            df = get_default_surabaya_data()
-            dataset_label = "Dataset Bawaan: Surabaya (2021–2025)"
+            st.error(f"Format tidak valid ({e}). Memakai data bawaan.")
+            df = load_default_data()
+            dataset_info = "Dataset bawaan: Surabaya (2021–2025)"
     else:
-        df = get_default_surabaya_data()
-        dataset_label = "Dataset Bawaan: Surabaya (2021–2025)"
-        st.info("Dataset Surabaya 2021–2025 (60 bulan) aktif secara default.")
+        df = load_default_data()
+        dataset_info = "Dataset bawaan: Surabaya (2021–2025)"
 
     st.divider()
 
-    # B. Pengaturan Model & Rasio Data (Dinamis)
-    st.subheader("2. Pengaturan Model SARIMAX")
-    train_pct = st.slider(
-        "Proporsi Data Training (%)",
-        min_value=60, max_value=90, value=80, step=5,
-        help="Default 80% (48 bulan training, 12 bulan testing)"
+    # 2. Konfigurasi Model SARIMAX
+    train_pct = st.slider("Proporsi Data Training (%)", 60, 90, 80, 5)
+    kriteria_model = st.selectbox(
+        "Pemilihan Model SARIMAX",
+        ["Otomatis (BIC Terkecil)", "Otomatis (AIC Terkecil)", "Atur Orde Manual"]
     )
 
-    strategi_model = st.selectbox(
-        "Kriteria / Orde Model:",
-        [
-            "Otomatis — BIC Terkecil (Default)",
-            "Otomatis — AIC Terkecil",
-            "Input Orde Manual (p,d,q)(P,D,Q)"
-        ]
-    )
-
-    if strategi_model.startswith("Input Orde Manual"):
-        c_o1, c_o2 = st.columns(2)
-        with c_o1:
+    if kriteria_model == "Atur Orde Manual":
+        col_o1, col_o2 = st.columns(2)
+        with col_o1:
             p_in = st.number_input("AR (p)", 0, 1, 0)
             d_in = st.number_input("Diff (d)", 0, 1, 0)
             q_in = st.number_input("MA (q)", 0, 1, 0)
-        with c_o2:
+        with col_o2:
             P_in = st.number_input("SAR (P)", 0, 1, 0)
             D_in = st.number_input("SDiff (D)", 1, 1, 1)
             Q_in = st.number_input("SMA (Q)", 0, 1, 1)
 
     st.divider()
 
-    # C. Input Dinamis Angka Variabel Eksogen X1, X2, X3
-    st.subheader("3. Simulasi Nilai X Tahun Peramalan")
-    mode_input_x = st.radio(
-        "Pilih Mode Input Angka X₁, X₂, X₃:",
-        [
-            "Rata-rata Bulanan Historis",
-            "Input Angka Skenario (Dinamis)",
-            "Edit Angka per Bulan (Tabel)"
-        ]
+    # 3. Input Dinamis Variabel Eksogen (X1, X2, X3) Tahun Peramalan
+    st.subheader("Asumsi Variabel Iklim (X)")
+    mode_x = st.radio(
+        "Nilai X Tahun Peramalan",
+        ["Rata-rata Bulanan Historis", "Ubah Angka Skenario (±)"]
     )
 
     hist_monthly = df.groupby("Bulan")[["X1", "X2", "X3"]].mean().reset_index()
     nama_bulan = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agt", "Sep", "Okt", "Nov", "Des"]
     hist_monthly["Bulan"] = hist_monthly["Bulan"].apply(lambda b: nama_bulan[b - 1])
 
-    if mode_input_x == "Rata-rata Bulanan Historis":
+    if mode_x == "Rata-rata Bulanan Historis":
         X_fut_df = hist_monthly.round(3)
-        st.caption("Otomatis memakai rata-rata bulanan 2021–2025 (sama dengan Excel).")
-
-    elif mode_input_x == "Input Angka Skenario (Dinamis)":
-        st.caption("Ubah angka di bawah untuk mensimulasikan perubahan iklim:")
-        in_x1 = st.number_input(
-            "Perubahan Kelembapan X₁ (%)",
-            min_value=-20.0, max_value=20.0, value=0.0, step=0.5, format="%.1f"
-        )
-        in_x2 = st.number_input(
-            "Perubahan Suhu Udara X₂ (°C)",
-            min_value=-5.0, max_value=5.0, value=0.0, step=0.1, format="%.1f"
-        )
-        in_x3 = st.number_input(
-            "Perubahan Kec. Angin X₃ (m/s)",
-            min_value=-2.0, max_value=2.0, value=0.0, step=0.1, format="%.1f"
-        )
+    else:
+        dx1_in = st.number_input("Perubahan Kelembapan X₁ (%)", -20.0, 20.0, 0.0, 0.5, format="%.1f")
+        dx2_in = st.number_input("Perubahan Suhu X₂ (°C)", -5.0, 5.0, 0.0, 0.1, format="%.1f")
+        dx3_in = st.number_input("Perubahan Kec. Angin X₃ (m/s)", -2.0, 2.0, 0.0, 0.1, format="%.1f")
 
         X_fut_df = hist_monthly.copy()
-        X_fut_df["X1"] = np.clip(X_fut_df["X1"] + in_x1, 0, 100).round(3)
-        X_fut_df["X2"] = (X_fut_df["X2"] + in_x2).round(3)
-        X_fut_df["X3"] = np.maximum(0.1, X_fut_df["X3"] + in_x3).round(3)
-
-    else:
-        st.caption("Klik dan ketik angka baru langsung di sel tabel:")
-        X_fut_df = st.data_editor(
-            hist_monthly.round(2),
-            hide_index=True,
-            use_container_width=True,
-            height=275
-        )
+        X_fut_df["X1"] = np.clip(X_fut_df["X1"] + dx1_in, 0, 100).round(3)
+        X_fut_df["X2"] = (X_fut_df["X2"] + dx2_in).round(3)
+        X_fut_df["X3"] = np.maximum(0.1, X_fut_df["X3"] + dx3_in).round(3)
 
 
 # ==============================================================================
-# 6. PROSES PERHITUNGAN SARIMAX REAL-TIME
+# 5. EKSEKUSI KOMPUTASI SARIMAX
 # ==============================================================================
 n_total = len(df)
 n_train = int(round((train_pct / 100.0) * n_total))
@@ -491,10 +438,10 @@ df_seleksi = pd.DataFrame(rows_kand)
 df_seleksi["Rank AIC"] = df_seleksi["AIC"].rank().astype(int)
 df_seleksi["Rank BIC"] = df_seleksi["BIC"].rank().astype(int)
 
-if strategi_model.startswith("Otomatis — BIC"):
+if kriteria_model == "Otomatis (BIC Terkecil)":
     model_aktif_nama = df_seleksi.loc[df_seleksi["BIC"].idxmin(), "Model"]
     orde_aktif, fit_train_aktif = fit_store[model_aktif_nama]
-elif strategi_model.startswith("Otomatis — AIC"):
+elif kriteria_model == "Otomatis (AIC Terkecil)":
     model_aktif_nama = df_seleksi.loc[df_seleksi["AIC"].idxmin(), "Model"]
     orde_aktif, fit_train_aktif = fit_store[model_aktif_nama]
 else:
@@ -510,7 +457,6 @@ err_test = Y_test - pred_test
 rmse_test = np.sqrt(np.mean(err_test ** 2))
 mae_test = np.mean(np.abs(err_test))
 rmse_naive = np.sqrt(np.mean((Y_test - naive_test) ** 2))
-improv_pct = ((rmse_naive - rmse_test) / rmse_naive) * 100
 
 # Estimasi Ulang Seluruh Data & Peramalan 12 Bulan ke Depan
 fit_final = estimasi_sarimax_css(Y_all, X_all, *orde_aktif, s=s)
@@ -523,45 +469,49 @@ tahun_target = periode_future[0].year
 
 
 # ==============================================================================
-# 7. KARTU RINGKASAN KPI
+# 6. HEADER & RINGKASAN METRIK UTAMA
 # ==============================================================================
-st.caption(f"📌 Sumber aktif: {dataset_label} | Total observasi: **{n_total} bulan** ({n_train} training, {n_test} testing)")
+st.markdown(f"""
+<div class="page-header">
+    <div class="page-title">Peramalan Curah Hujan Kota Surabaya — Metode SARIMAX</div>
+    <div class="page-sub">
+        Variabel eksogen: Kelembapan Udara (X₁), Temperatur Udara (X₂), dan Kecepatan Angin (X₃) &nbsp;·&nbsp; {dataset_info} ({n_total} bulan)
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
 c1, c2, c3, c4 = st.columns(4)
 with c1:
     st.markdown(f"""
-    <div class="stat-box">
-        <div class="stat-label">Model Terpilih</div>
-        <div class="stat-num">{model_aktif_nama}</div>
-        <div class="stat-desc">BIC: {fit_train_aktif['BIC']:.2f} | AIC: {fit_train_aktif['AIC']:.2f}</div>
+    <div class="kpi-box">
+        <div class="kpi-title">Model Terpilih</div>
+        <div class="kpi-num">{model_aktif_nama}</div>
+        <div class="kpi-note">BIC: {fit_train_aktif['BIC']:.2f} · AIC: {fit_train_aktif['AIC']:.2f}</div>
     </div>
     """, unsafe_allow_html=True)
-
 with c2:
     st.markdown(f"""
-    <div class="stat-box teal">
-        <div class="stat-label">RMSE Testing</div>
-        <div class="stat-num">{rmse_test:.2f} mm</div>
-        <div class="stat-desc">{improv_pct:+.1f}% vs Naive ({rmse_naive:.2f} mm)</div>
+    <div class="kpi-box">
+        <div class="kpi-title">RMSE Testing</div>
+        <div class="kpi-num">{rmse_test:.2f} mm</div>
+        <div class="kpi-note">Seasonal Naive: {rmse_naive:.2f} mm</div>
     </div>
     """, unsafe_allow_html=True)
-
 with c3:
     st.markdown(f"""
-    <div class="stat-box indigo">
-        <div class="stat-label">MAE Testing</div>
-        <div class="stat-num">{mae_test:.2f} mm</div>
-        <div class="stat-desc">Rata-rata error absolut ({n_test} bulan)</div>
+    <div class="kpi-box">
+        <div class="kpi-title">MAE Testing</div>
+        <div class="kpi-num">{mae_test:.2f} mm</div>
+        <div class="kpi-note">Evaluasi {n_test} bulan data uji</div>
     </div>
     """, unsafe_allow_html=True)
-
 with c4:
     idx_max = int(np.argmax(pred_future))
     st.markdown(f"""
-    <div class="stat-box amber">
-        <div class="stat-label">Total Ramalan {tahun_target}</div>
-        <div class="stat-num">{np.sum(pred_future):,.1f} mm</div>
-        <div class="stat-desc">Puncak: {X_fut_df['Bulan'].iloc[idx_max]} ({pred_future[idx_max]:.1f} mm)</div>
+    <div class="kpi-box">
+        <div class="kpi-title">Total Ramalan {tahun_target}</div>
+        <div class="kpi-num">{np.sum(pred_future):,.1f} mm</div>
+        <div class="kpi-note">Puncak: {X_fut_df['Bulan'].iloc[idx_max]} ({pred_future[idx_max]:.1f} mm)</div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -569,20 +519,20 @@ st.write("")
 
 
 # ==============================================================================
-# 8. TABS KONTEN UTAMA
+# 7. TABS ANALISIS LENGKAP (TAHAP 1 - TAHAP 5)
 # ==============================================================================
 tab1, tab2, tab3, tab4 = st.tabs([
-    f"🚀 Peramalan Final {tahun_target}",
-    "🎯 Evaluasi Data Testing",
-    "⚖️ Seleksi Model & ACF/PACF",
-    "📊 Data Historis & Uji ADF"
+    f"Peramalan Final {tahun_target}",
+    "Evaluasi Data Testing",
+    "Seleksi Model & ACF/PACF",
+    "Data Historis & Uji ADF"
 ])
 
 with tab1:
     b1, b2, b3 = fit_final["beta"]
     st.markdown(f"""
-    <div class="formula-box">
-        <b>Persamaan Model Final ({n_total} Data):</b>
+    <div class="eq-box">
+        <b>Persamaan Model Final ({n_total} Pengamatan):</b>
         Ŷ<sub>t</sub> = Y<sub>t-12</sub> + ({b1:.4f})·Δ₁₂X₁<sub>,t</sub> + ({b2:.4f})·Δ₁₂X₂<sub>,t</sub> + ({b3:.4f})·Δ₁₂X₃<sub>,t</sub> + û<sub>t</sub>
         &nbsp;|&nbsp; <b>Θ (SMA₁₂)</b> = {fit_final['Theta']:.4f} &nbsp;|&nbsp; <b>σ</b> = {fit_final['sigma']:.2f} mm
     </div>
@@ -603,24 +553,27 @@ with tab1:
     fig_fc = go.Figure()
     fig_fc.add_trace(go.Scatter(
         x=df["Periode"], y=df["Y"], mode="lines+markers",
-        name="Data Historis", line=dict(color="#0f172a", width=2)
+        name="Data Historis", line=dict(color="#1e293b", width=2)
     ))
     fig_fc.add_trace(go.Scatter(
         x=periode_future, y=pred_future, mode="lines+markers",
-        name=f"Peramalan {tahun_target}", line=dict(color="#0284c7", width=3, dash="dash")
+        name=f"Peramalan {tahun_target}", line=dict(color="#2563eb", width=2.5, dash="dash")
     ))
     fig_fc.add_trace(go.Scatter(
         x=list(periode_future) + list(periode_future[::-1]),
         y=list(high_future) + list(low_future[::-1]),
-        fill="toself", fillcolor="rgba(2, 132, 199, 0.15)",
+        fill="toself", fillcolor="rgba(37, 99, 235, 0.12)",
         line=dict(color="rgba(255,255,255,0)"),
         name="Selang Kepercayaan 95%"
     ))
     fig_fc.update_layout(
-        title=f"Grafik Historis & Proyeksi Curah Hujan Kota Surabaya ({tahun_target})",
-        height=400, margin=dict(l=20, r=20, t=45, b=20),
-        hovermode="x unified", yaxis_title="Curah Hujan (mm)", xaxis_title="Periode"
+        title=f"Historis & Proyeksi Curah Hujan Kota Surabaya ({tahun_target})",
+        height=390, margin=dict(l=20, r=20, t=42, b=20),
+        hovermode="x unified", yaxis_title="Curah Hujan (mm)", xaxis_title="Periode",
+        plot_bgcolor="white"
     )
+    fig_fc.update_xaxes(showgrid=True, gridcolor="#f1f5f9")
+    fig_fc.update_yaxes(showgrid=True, gridcolor="#f1f5f9")
     st.plotly_chart(fig_fc, use_container_width=True)
 
     col_f1, col_f2 = st.columns([2.3, 1])
@@ -640,7 +593,7 @@ with tab1:
         })
         st.dataframe(df_coef, use_container_width=True, hide_index=True)
         st.download_button(
-            "📥 Unduh Hasil Peramalan (CSV)",
+            "Unduh Hasil Peramalan (CSV)",
             data=df_fc.to_csv(index=False).encode("utf-8"),
             file_name=f"Peramalan_SARIMAX_Surabaya_{tahun_target}.csv",
             mime="text/csv",
@@ -648,7 +601,7 @@ with tab1:
         )
 
 with tab2:
-    st.subheader("Validasi Akurasi Out-of-Sample pada Data Testing")
+    st.subheader("Evaluasi Akurasi Out-of-Sample pada Data Testing")
     df_eval = pd.DataFrame({
         "Periode": df.loc[df["Set"] == "Testing", "Periode"].dt.strftime("%Y-%m").values,
         "Y Aktual (mm)": np.round(Y_test, 2),
@@ -659,10 +612,12 @@ with tab2:
     })
 
     fig_ev = go.Figure()
-    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=Y_test, mode="lines+markers", name="Data Aktual", line=dict(color="#0f172a", width=2.5)))
-    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=pred_test, mode="lines+markers", name=f"Prediksi {model_aktif_nama}", line=dict(color="#0284c7", width=2.5)))
+    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=Y_test, mode="lines+markers", name="Data Aktual", line=dict(color="#1e293b", width=2.2)))
+    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=pred_test, mode="lines+markers", name=f"Prediksi {model_aktif_nama}", line=dict(color="#2563eb", width=2.2)))
     fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=naive_test, mode="lines", name="Seasonal Naive", line=dict(color="#94a3b8", dash="dot")))
-    fig_ev.update_layout(height=360, margin=dict(l=20, r=20, t=20, b=20), hovermode="x unified", yaxis_title="Curah Hujan (mm)")
+    fig_ev.update_layout(height=360, margin=dict(l=20, r=20, t=20, b=20), hovermode="x unified", yaxis_title="Curah Hujan (mm)", plot_bgcolor="white")
+    fig_ev.update_xaxes(showgrid=True, gridcolor="#f1f5f9")
+    fig_ev.update_yaxes(showgrid=True, gridcolor="#f1f5f9")
     st.plotly_chart(fig_ev, use_container_width=True)
     st.dataframe(df_eval, use_container_width=True, hide_index=True)
 
@@ -707,16 +662,16 @@ with tab3:
 
     c_p1, c_p2 = st.columns(2)
     with c_p1:
-        fig_acf = px.bar(x=list(range(1, 13)), y=acf_vals, labels={"x": "Lag", "y": "ACF"}, title="Korelogram ACF Δ₁₂Y")
-        fig_acf.add_hline(y=batas, line_dash="dash", line_color="red")
-        fig_acf.add_hline(y=-batas, line_dash="dash", line_color="red")
-        fig_acf.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10))
+        fig_acf = px.bar(x=list(range(1, 13)), y=acf_vals, labels={"x": "Lag", "y": "ACF"}, title="Korelogram ACF Δ₁₂Y", color_discrete_sequence=["#2563eb"])
+        fig_acf.add_hline(y=batas, line_dash="dash", line_color="#dc2626")
+        fig_acf.add_hline(y=-batas, line_dash="dash", line_color="#dc2626")
+        fig_acf.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10), plot_bgcolor="white")
         st.plotly_chart(fig_acf, use_container_width=True)
     with c_p2:
-        fig_pacf = px.bar(x=list(range(1, 13)), y=pacf_vals, labels={"x": "Lag", "y": "PACF"}, title="Korelogram PACF Δ₁₂Y")
-        fig_pacf.add_hline(y=batas, line_dash="dash", line_color="red")
-        fig_pacf.add_hline(y=-batas, line_dash="dash", line_color="red")
-        fig_pacf.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10))
+        fig_pacf = px.bar(x=list(range(1, 13)), y=pacf_vals, labels={"x": "Lag", "y": "PACF"}, title="Korelogram PACF Δ₁₂Y", color_discrete_sequence=["#2563eb"])
+        fig_pacf.add_hline(y=batas, line_dash="dash", line_color="#dc2626")
+        fig_pacf.add_hline(y=-batas, line_dash="dash", line_color="#dc2626")
+        fig_pacf.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10), plot_bgcolor="white")
         st.plotly_chart(fig_pacf, use_container_width=True)
 
 with tab4:
