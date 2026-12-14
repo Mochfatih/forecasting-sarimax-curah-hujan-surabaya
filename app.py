@@ -7,7 +7,7 @@ import plotly.graph_objects as go
 import plotly.express as px
 
 # ==============================================================================
-# 1. KONFIGURASI HALAMAN (100% NATIVE STREAMLIT — BEBAS BUG WARNA & DARK MODE)
+# 1. KONFIGURASI HALAMAN
 # ==============================================================================
 st.set_page_config(
     page_title="Peramalan Curah Hujan Surabaya — SARIMAX",
@@ -258,16 +258,16 @@ def ramal_h_bulan(Y_hist, X_hist, X_fut, model_res, horizon=12, s=12):
 
 
 # ==============================================================================
-# 4. SIDEBAR RINGKAS & DINAMIS (HANYA YANG DIPERLUKAN)
+# 4. SIDEBAR DINAMIS & RINGKAS
 # ==============================================================================
 with st.sidebar:
-    st.header("Pengaturan SARIMAX")
+    st.header("Panel Kontrol")
 
-    # 1. Dataset (Default langsung aktif, upload bersifat opsional)
+    # 1. Upload Dataset Lain (Opsional)
     uploaded_file = st.file_uploader(
         "Unggah Dataset Lain (Opsional)",
         type=["xlsx", "csv"],
-        help="Biarkan kosong untuk memakai dataset Surabaya 2021–2025. Kolom wajib: Tahun, Bulan, Y, X1, X2, X3"
+        help="Biarkan kosong untuk memakai data Surabaya 2021–2025. Kolom wajib: Tahun, Bulan, Y, X1, X2, X3"
     )
 
     if uploaded_file is not None:
@@ -275,7 +275,7 @@ with st.sidebar:
             df = parse_uploaded_file(uploaded_file)
             dataset_info = f"File unggahan: {uploaded_file.name}"
         except Exception as e:
-            st.error(f"Format file tidak sesuai ({e}). Menggunakan data bawaan.")
+            st.error(f"Format tidak valid ({e}). Memakai data bawaan.")
             df = load_default_data()
             dataset_info = "Dataset bawaan: Surabaya (2021–2025)"
     else:
@@ -284,7 +284,7 @@ with st.sidebar:
 
     st.divider()
 
-    # 2. Konfigurasi Model
+    # 2. Konfigurasi Pembagian Data & Orde SARIMAX
     train_pct = st.slider("Proporsi Data Training (%)", 60, 90, 80, 5)
     kriteria_model = st.selectbox(
         "Pemilihan Model SARIMAX",
@@ -292,19 +292,19 @@ with st.sidebar:
     )
 
     if kriteria_model == "Atur Orde Manual":
-        col_o1, col_o2 = st.columns(2)
-        with col_o1:
+        c_o1, c_o2 = st.columns(2)
+        with c_o1:
             p_in = st.number_input("AR (p)", 0, 1, 0)
             d_in = st.number_input("Diff (d)", 0, 1, 0)
             q_in = st.number_input("MA (q)", 0, 1, 0)
-        with col_o2:
+        with c_o2:
             P_in = st.number_input("SAR (P)", 0, 1, 0)
             D_in = st.number_input("SDiff (D)", 1, 1, 1)
             Q_in = st.number_input("SMA (Q)", 0, 1, 1)
 
     st.divider()
 
-    # 3. Input Dinamis Angka Variabel Eksogen (X1, X2, X3) Tahun Peramalan
+    # 3. Simulasi Angka Variabel Eksogen (X1, X2, X3)
     st.subheader("Asumsi Nilai X Peramalan")
     mode_x = st.radio(
         "Sumber Nilai X₁, X₂, X₃",
@@ -407,11 +407,11 @@ tahun_target = periode_future[0].year
 
 
 # ==============================================================================
-# 6. HEADER & RINGKASAN METRIK (100% NATIVE STREAMLIT)
+# 6. HEADER & RINGKASAN METRIK UTAMA
 # ==============================================================================
 st.title("Peramalan Curah Hujan Kota Surabaya (SARIMAX)")
 st.caption(
-    f"Variabel eksogen: Kelembapan (X₁), Suhu (X₂), dan Kecepatan Angin (X₃) | "
+    f"Variabel eksogen: Kelembapan Udara (X₁), Temperatur Udara (X₂), dan Kecepatan Angin (X₃) · "
     f"{dataset_info} ({n_total} bulan)"
 )
 
@@ -439,16 +439,108 @@ st.write("")
 
 
 # ==============================================================================
-# 7. TABS ANALISIS LENGKAP (TAHAP 1 - TAHAP 5)
+# 7. TABS ANALISIS LENGKAP (URUT TAHAP 1 - TAHAP 5)
 # ==============================================================================
-tab1, tab2, tab3, tab4 = st.tabs([
-    f"Peramalan Final {tahun_target}",
-    "Evaluasi Data Testing",
-    "Seleksi Model & ACF/PACF",
-    "Data Historis & Uji ADF"
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
+    "1. Eksplorasi & Uji ADF",
+    "2. Differencing & ACF/PACF",
+    "3. Estimasi & Seleksi Model",
+    "4. Evaluasi Data Testing",
+    f"5. Peramalan Final {tahun_target}"
 ])
 
+# --- TAB 1: EKSPLORASI DATA & UJI STASIONERITAS ADF ---
 with tab1:
+    st.subheader("1A. Uji Stasioneritas Augmented Dickey-Fuller (ADF) pada Data Training")
+    df_adf = pd.DataFrame({v: uji_adf_manual(df[v], n_train) for v in ["Y", "X1", "X2", "X3"]}).T
+    st.dataframe(df_adf, use_container_width=True)
+
+    col_e1, col_e2 = st.columns([1.1, 1.9])
+    with col_e1:
+        st.markdown("**1B. Statistik Deskriptif Variabel**")
+        st.dataframe(df[["Y", "X1", "X2", "X3"]].describe().round(2), use_container_width=True)
+    with col_e2:
+        st.markdown("**1C. Dataset Historis & Pembagian Set**")
+        st.dataframe(df[["t", "Tahun", "Bulan", "Y", "X1", "X2", "X3", "Set"]], use_container_width=True, hide_index=True, height=300)
+
+# --- TAB 2: DIFFERENCING MUSIMAN, ACF & PACF ---
+with tab2:
+    st.subheader("2. Differencing Musiman (Δ₁₂) serta Korelogram ACF & PACF")
+    d12_Y_train = df.loc[df["Set"] == "Training", "d12_Y"].dropna().values
+    acf_vals, pacf_vals = hitung_acf_pacf(d12_Y_train, max_lag=12)
+    batas = 1.959964 / np.sqrt(len(d12_Y_train))
+
+    c_p1, c_p2 = st.columns(2)
+    with c_p1:
+        fig_acf = px.bar(x=list(range(1, 13)), y=acf_vals, labels={"x": "Lag", "y": "ACF"}, title="ACF Δ₁₂Y (Data Training)")
+        fig_acf.add_hline(y=batas, line_dash="dash", line_color="#dc2626")
+        fig_acf.add_hline(y=-batas, line_dash="dash", line_color="#dc2626")
+        fig_acf.update_layout(height=320, margin=dict(l=10, r=10, t=40, b=10))
+        st.plotly_chart(fig_acf, use_container_width=True)
+    with c_p2:
+        fig_pacf = px.bar(x=list(range(1, 13)), y=pacf_vals, labels={"x": "Lag", "y": "PACF"}, title="PACF Δ₁₂Y (Data Training)")
+        fig_pacf.add_hline(y=batas, line_dash="dash", line_color="#dc2626")
+        fig_pacf.add_hline(y=-batas, line_dash="dash", line_color="#dc2626")
+        fig_pacf.update_layout(height=320, margin=dict(l=10, r=10, t=40, b=10))
+        st.plotly_chart(fig_pacf, use_container_width=True)
+
+    df_acf_tbl = pd.DataFrame({
+        "Lag (k)": np.arange(1, 13),
+        "ACF Δ12Y": np.round(acf_vals, 6),
+        "PACF Δ12Y": np.round(pacf_vals, 6),
+        "+Batas 95%": round(batas, 6),
+        "-Batas 95%": round(-batas, 6)
+    })
+    st.dataframe(df_acf_tbl, use_container_width=True, hide_index=True)
+
+# --- TAB 3: ESTIMASI PARAMETER & SELEKSI MODEL ---
+with tab3:
+    st.subheader("3A. Estimasi Awal Koefisien Regresi OLS (Tanpa Konstanta, Data Δ₁₂)")
+    train_diff = df.loc[df["Set"] == "Training"].iloc[s:].copy()
+    y_ols = train_diff["d12_Y"].values
+    X_ols = train_diff[["d12_X1", "d12_X2", "d12_X3"]].values
+    beta_ols, _, _, _ = np.linalg.lstsq(X_ols, y_ols, rcond=None)
+    resid_ols = y_ols - X_ols @ beta_ols
+    dof_ols = len(y_ols) - 3
+    s2_ols = np.sum(resid_ols ** 2) / dof_ols
+    se_ols = np.sqrt(np.diag(s2_ols * np.linalg.inv(X_ols.T @ X_ols)))
+    t_ols = beta_ols / se_ols
+    p_ols = 2 * (1 - stats.t.cdf(np.abs(t_ols), df=dof_ols))
+
+    df_ols = pd.DataFrame({
+        "Variabel": ["X1 Kelembapan", "X2 Suhu", "X3 Kec. Angin"],
+        "Koefisien OLS (β)": np.round(beta_ols, 6),
+        "SE": np.round(se_ols, 6),
+        "t-hitung": np.round(t_ols, 6),
+        "p-value": np.round(p_ols, 6)
+    })
+    st.dataframe(df_ols, use_container_width=True, hide_index=True)
+
+    st.subheader("3B. Perbandingan 5 Kandidat Model SARIMAX (Metode CSS)")
+    st.dataframe(df_seleksi, use_container_width=True, hide_index=True)
+
+# --- TAB 4: EVALUASI DATA TESTING ---
+with tab4:
+    st.subheader("4. Evaluasi Akurasi Out-of-Sample pada Data Testing")
+    df_eval = pd.DataFrame({
+        "Periode": df.loc[df["Set"] == "Testing", "Periode"].dt.strftime("%Y-%m").values,
+        "Y Aktual (mm)": np.round(Y_test, 2),
+        "Y Prediksi (mm)": np.round(pred_test, 2),
+        "Error (mm)": np.round(err_test, 2),
+        "|Error| (mm)": np.round(np.abs(err_test), 2),
+        "Seasonal Naive (mm)": np.round(naive_test, 2)
+    })
+
+    fig_ev = go.Figure()
+    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=Y_test, mode="lines+markers", name="Data Aktual", line=dict(width=2.2)))
+    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=pred_test, mode="lines+markers", name=f"Prediksi {model_aktif_nama}", line=dict(width=2.2)))
+    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=naive_test, mode="lines", name="Seasonal Naive", line=dict(dash="dot")))
+    fig_ev.update_layout(height=360, margin=dict(l=20, r=20, t=20, b=20), hovermode="x unified", yaxis_title="Curah Hujan (mm)")
+    st.plotly_chart(fig_ev, use_container_width=True)
+    st.dataframe(df_eval, use_container_width=True, hide_index=True)
+
+# --- TAB 5: PERAMALAN FINAL 12 BULAN KE DEPAN ---
+with tab5:
     b1, b2, b3 = fit_final["beta"]
     st.info(
         f"**Persamaan Model Final ({n_total} Data):** "
@@ -480,7 +572,7 @@ with tab1:
     fig_fc.add_trace(go.Scatter(
         x=list(periode_future) + list(periode_future[::-1]),
         y=list(high_future) + list(low_future[::-1]),
-        fill="toself", fillcolor="rgba(59, 130, 246, 0.15)",
+        fill="toself", fillcolor="rgba(37, 99, 235, 0.14)",
         line=dict(color="rgba(255,255,255,0)"),
         name="Selang Kepercayaan 95%"
     ))
@@ -514,88 +606,3 @@ with tab1:
             mime="text/csv",
             use_container_width=True
         )
-
-with tab2:
-    st.subheader("Evaluasi Akurasi Out-of-Sample pada Data Testing")
-    df_eval = pd.DataFrame({
-        "Periode": df.loc[df["Set"] == "Testing", "Periode"].dt.strftime("%Y-%m").values,
-        "Y Aktual (mm)": np.round(Y_test, 2),
-        "Y Prediksi (mm)": np.round(pred_test, 2),
-        "Error (mm)": np.round(err_test, 2),
-        "|Error| (mm)": np.round(np.abs(err_test), 2),
-        "Seasonal Naive (mm)": np.round(naive_test, 2)
-    })
-
-    fig_ev = go.Figure()
-    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=Y_test, mode="lines+markers", name="Data Aktual", line=dict(width=2.2)))
-    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=pred_test, mode="lines+markers", name=f"Prediksi {model_aktif_nama}", line=dict(width=2.2)))
-    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=naive_test, mode="lines", name="Seasonal Naive", line=dict(dash="dot")))
-    fig_ev.update_layout(height=360, margin=dict(l=20, r=20, t=20, b=20), hovermode="x unified", yaxis_title="Curah Hujan (mm)")
-    st.plotly_chart(fig_ev, use_container_width=True)
-    st.dataframe(df_eval, use_container_width=True, hide_index=True)
-
-with tab3:
-    st.subheader("Perbandingan 5 Kandidat Model SARIMAX (Metode CSS)")
-    st.dataframe(df_seleksi, use_container_width=True, hide_index=True)
-
-    col_s1, col_s2 = st.columns(2)
-    with col_s1:
-        st.markdown("**Estimasi Awal Regresi OLS (Tanpa Konstanta, Data Δ₁₂)**")
-        train_diff = df.loc[df["Set"] == "Training"].iloc[s:].copy()
-        y_ols = train_diff["d12_Y"].values
-        X_ols = train_diff[["d12_X1", "d12_X2", "d12_X3"]].values
-        beta_ols, _, _, _ = np.linalg.lstsq(X_ols, y_ols, rcond=None)
-        resid_ols = y_ols - X_ols @ beta_ols
-        dof_ols = len(y_ols) - 3
-        s2_ols = np.sum(resid_ols ** 2) / dof_ols
-        se_ols = np.sqrt(np.diag(s2_ols * np.linalg.inv(X_ols.T @ X_ols)))
-        t_ols = beta_ols / se_ols
-        p_ols = 2 * (1 - stats.t.cdf(np.abs(t_ols), df=dof_ols))
-        df_ols = pd.DataFrame({
-            "Variabel": ["X1 Kelembapan", "X2 Suhu", "X3 Kec. Angin"],
-            "Koefisien OLS": np.round(beta_ols, 4),
-            "SE": np.round(se_ols, 4),
-            "t-hitung": np.round(t_ols, 4),
-            "p-value": np.round(p_ols, 4)
-        })
-        st.dataframe(df_ols, use_container_width=True, hide_index=True)
-
-    with col_s2:
-        st.markdown("**Tabel Nilai ACF & PACF Δ₁₂Y (Durbin-Levinson)**")
-        d12_Y_train = df.loc[df["Set"] == "Training", "d12_Y"].dropna().values
-        acf_vals, pacf_vals = hitung_acf_pacf(d12_Y_train, max_lag=12)
-        batas = 1.959964 / np.sqrt(len(d12_Y_train))
-        df_acf_tbl = pd.DataFrame({
-            "Lag": np.arange(1, 13),
-            "ACF Δ12Y": np.round(acf_vals, 4),
-            "PACF Δ12Y": np.round(pacf_vals, 4),
-            "Batas ±95%": [f"±{batas:.4f}"] * 12
-        })
-        st.dataframe(df_acf_tbl, use_container_width=True, hide_index=True, height=220)
-
-    c_p1, c_p2 = st.columns(2)
-    with c_p1:
-        fig_acf = px.bar(x=list(range(1, 13)), y=acf_vals, labels={"x": "Lag", "y": "ACF"}, title="Korelogram ACF Δ₁₂Y")
-        fig_acf.add_hline(y=batas, line_dash="dash", line_color="#dc2626")
-        fig_acf.add_hline(y=-batas, line_dash="dash", line_color="#dc2626")
-        fig_acf.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig_acf, use_container_width=True)
-    with c_p2:
-        fig_pacf = px.bar(x=list(range(1, 13)), y=pacf_vals, labels={"x": "Lag", "y": "PACF"}, title="Korelogram PACF Δ₁₂Y")
-        fig_pacf.add_hline(y=batas, line_dash="dash", line_color="#dc2626")
-        fig_pacf.add_hline(y=-batas, line_dash="dash", line_color="#dc2626")
-        fig_pacf.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig_pacf, use_container_width=True)
-
-with tab4:
-    st.subheader("Uji Stasioneritas Augmented Dickey-Fuller (ADF) pada Data Training")
-    df_adf = pd.DataFrame({v: uji_adf_manual(df[v], n_train) for v in ["Y", "X1", "X2", "X3"]}).T
-    st.dataframe(df_adf, use_container_width=True)
-
-    col_e1, col_e2 = st.columns([1.2, 1.8])
-    with col_e1:
-        st.markdown("**Statistik Deskriptif Variabel**")
-        st.dataframe(df[["Y", "X1", "X2", "X3"]].describe().round(2), use_container_width=True)
-    with col_e2:
-        st.markdown("**Dataset Historis & Pembagian Set**")
-        st.dataframe(df[["t", "Tahun", "Bulan", "Y", "X1", "X2", "X3", "Set"]], use_container_width=True, hide_index=True, height=300)
