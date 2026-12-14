@@ -7,7 +7,7 @@ import plotly.graph_objects as go
 import plotly.express as px
 
 # ==============================================================================
-# 1. KONFIGURASI HALAMAN
+# 1. KONFIGURASI HALAMAN (100% NATIVE STREAMLIT — BEBAS BUG WARNA & DARK MODE)
 # ==============================================================================
 st.set_page_config(
     page_title="Peramalan Curah Hujan Surabaya — SARIMAX",
@@ -15,68 +15,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
-
-st.markdown("""
-<style>
-    .block-container {
-        padding-top: 1.5rem;
-        padding-bottom: 2.5rem;
-        max-width: 1280px;
-    }
-    .page-header {
-        border-bottom: 1px solid #e2e8f0;
-        padding-bottom: 14px;
-        margin-bottom: 20px;
-    }
-    .page-title {
-        font-size: 1.65rem;
-        font-weight: 700;
-        color: #0f172a;
-        margin: 0 0 4px 0;
-    }
-    .page-sub {
-        font-size: 0.92rem;
-        color: #475569;
-        margin: 0;
-    }
-    .kpi-box {
-        background-color: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 16px 18px;
-    }
-    .kpi-title {
-        font-size: 0.76rem;
-        font-weight: 600;
-        color: #64748b;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        margin-bottom: 6px;
-    }
-    .kpi-num {
-        font-size: 1.4rem;
-        font-weight: 700;
-        color: #0f172a;
-        margin-bottom: 4px;
-    }
-    .kpi-note {
-        font-size: 0.78rem;
-        color: #475569;
-    }
-    .eq-box {
-        background-color: #f8fafc;
-        border-left: 3px solid #2563eb;
-        border-top: 1px solid #e2e8f0;
-        border-right: 1px solid #e2e8f0;
-        border-bottom: 1px solid #e2e8f0;
-        border-radius: 6px;
-        padding: 12px 16px;
-        font-size: 0.88rem;
-        color: #1e293b;
-        margin-bottom: 16px;
-    }
-</style>
-""", unsafe_allow_html=True)
 
 
 # ==============================================================================
@@ -145,7 +83,7 @@ def parse_uploaded_file(uploaded_file):
 
     req_cols = ["Tahun", "Bulan", "Y", "X1", "X2", "X3"]
     if not all(c in df_raw.columns for c in req_cols):
-        raise ValueError("Kolom wajib tidak lengkap. Pastikan ada: Tahun, Bulan, Y, X1, X2, X3.")
+        raise ValueError("Kolom wajib tidak lengkap (harus ada: Tahun, Bulan, Y, X1, X2, X3).")
 
     df = df_raw[req_cols].copy()
     df["Tahun"] = df["Tahun"].ffill()
@@ -320,16 +258,16 @@ def ramal_h_bulan(Y_hist, X_hist, X_fut, model_res, horizon=12, s=12):
 
 
 # ==============================================================================
-# 4. SIDEBAR RINGKAS & DINAMIS (HANYA KONTROL YANG DIPERLUKAN)
+# 4. SIDEBAR RINGKAS & DINAMIS (HANYA YANG DIPERLUKAN)
 # ==============================================================================
 with st.sidebar:
-    st.header("Pengaturan Model")
+    st.header("Pengaturan SARIMAX")
 
-    # 1. Dataset (Default aktif, upload bersifat opsional)
+    # 1. Dataset (Default langsung aktif, upload bersifat opsional)
     uploaded_file = st.file_uploader(
         "Unggah Dataset Lain (Opsional)",
         type=["xlsx", "csv"],
-        help="Kosongkan untuk memakai data Surabaya 2021–2025 bawaan. Kolom wajib: Tahun, Bulan, Y, X1, X2, X3"
+        help="Biarkan kosong untuk memakai dataset Surabaya 2021–2025. Kolom wajib: Tahun, Bulan, Y, X1, X2, X3"
     )
 
     if uploaded_file is not None:
@@ -337,7 +275,7 @@ with st.sidebar:
             df = parse_uploaded_file(uploaded_file)
             dataset_info = f"File unggahan: {uploaded_file.name}"
         except Exception as e:
-            st.error(f"Format tidak valid ({e}). Memakai data bawaan.")
+            st.error(f"Format file tidak sesuai ({e}). Menggunakan data bawaan.")
             df = load_default_data()
             dataset_info = "Dataset bawaan: Surabaya (2021–2025)"
     else:
@@ -346,7 +284,7 @@ with st.sidebar:
 
     st.divider()
 
-    # 2. Konfigurasi Model SARIMAX
+    # 2. Konfigurasi Model
     train_pct = st.slider("Proporsi Data Training (%)", 60, 90, 80, 5)
     kriteria_model = st.selectbox(
         "Pemilihan Model SARIMAX",
@@ -366,10 +304,10 @@ with st.sidebar:
 
     st.divider()
 
-    # 3. Input Dinamis Variabel Eksogen (X1, X2, X3) Tahun Peramalan
-    st.subheader("Asumsi Variabel Iklim (X)")
+    # 3. Input Dinamis Angka Variabel Eksogen (X1, X2, X3) Tahun Peramalan
+    st.subheader("Asumsi Nilai X Peramalan")
     mode_x = st.radio(
-        "Nilai X Tahun Peramalan",
+        "Sumber Nilai X₁, X₂, X₃",
         ["Rata-rata Bulanan Historis", "Ubah Angka Skenario (±)"]
     )
 
@@ -469,51 +407,33 @@ tahun_target = periode_future[0].year
 
 
 # ==============================================================================
-# 6. HEADER & RINGKASAN METRIK UTAMA
+# 6. HEADER & RINGKASAN METRIK (100% NATIVE STREAMLIT)
 # ==============================================================================
-st.markdown(f"""
-<div class="page-header">
-    <div class="page-title">Peramalan Curah Hujan Kota Surabaya — Metode SARIMAX</div>
-    <div class="page-sub">
-        Variabel eksogen: Kelembapan Udara (X₁), Temperatur Udara (X₂), dan Kecepatan Angin (X₃) &nbsp;·&nbsp; {dataset_info} ({n_total} bulan)
-    </div>
-</div>
-""", unsafe_allow_html=True)
+st.title("Peramalan Curah Hujan Kota Surabaya (SARIMAX)")
+st.caption(
+    f"Variabel eksogen: Kelembapan (X₁), Suhu (X₂), dan Kecepatan Angin (X₃) | "
+    f"{dataset_info} ({n_total} bulan)"
+)
 
 c1, c2, c3, c4 = st.columns(4)
 with c1:
-    st.markdown(f"""
-    <div class="kpi-box">
-        <div class="kpi-title">Model Terpilih</div>
-        <div class="kpi-num">{model_aktif_nama}</div>
-        <div class="kpi-note">BIC: {fit_train_aktif['BIC']:.2f} · AIC: {fit_train_aktif['AIC']:.2f}</div>
-    </div>
-    """, unsafe_allow_html=True)
+    with st.container(border=True):
+        st.metric("Model Terpilih", model_aktif_nama, f"BIC: {fit_train_aktif['BIC']:.2f}")
 with c2:
-    st.markdown(f"""
-    <div class="kpi-box">
-        <div class="kpi-title">RMSE Testing</div>
-        <div class="kpi-num">{rmse_test:.2f} mm</div>
-        <div class="kpi-note">Seasonal Naive: {rmse_naive:.2f} mm</div>
-    </div>
-    """, unsafe_allow_html=True)
+    with st.container(border=True):
+        selisih_rmse = rmse_test - rmse_naive
+        st.metric("RMSE Testing", f"{rmse_test:.2f} mm", f"{selisih_rmse:.2f} mm vs Naive", delta_color="inverse")
 with c3:
-    st.markdown(f"""
-    <div class="kpi-box">
-        <div class="kpi-title">MAE Testing</div>
-        <div class="kpi-num">{mae_test:.2f} mm</div>
-        <div class="kpi-note">Evaluasi {n_test} bulan data uji</div>
-    </div>
-    """, unsafe_allow_html=True)
+    with st.container(border=True):
+        st.metric("MAE Testing", f"{mae_test:.2f} mm", f"{n_test} bulan data uji")
 with c4:
-    idx_max = int(np.argmax(pred_future))
-    st.markdown(f"""
-    <div class="kpi-box">
-        <div class="kpi-title">Total Ramalan {tahun_target}</div>
-        <div class="kpi-num">{np.sum(pred_future):,.1f} mm</div>
-        <div class="kpi-note">Puncak: {X_fut_df['Bulan'].iloc[idx_max]} ({pred_future[idx_max]:.1f} mm)</div>
-    </div>
-    """, unsafe_allow_html=True)
+    with st.container(border=True):
+        idx_max = int(np.argmax(pred_future))
+        st.metric(
+            f"Total Ramalan {tahun_target}",
+            f"{np.sum(pred_future):,.1f} mm",
+            f"Puncak: {X_fut_df['Bulan'].iloc[idx_max]} ({pred_future[idx_max]:.1f} mm)"
+        )
 
 st.write("")
 
@@ -530,13 +450,11 @@ tab1, tab2, tab3, tab4 = st.tabs([
 
 with tab1:
     b1, b2, b3 = fit_final["beta"]
-    st.markdown(f"""
-    <div class="eq-box">
-        <b>Persamaan Model Final ({n_total} Pengamatan):</b>
-        Ŷ<sub>t</sub> = Y<sub>t-12</sub> + ({b1:.4f})·Δ₁₂X₁<sub>,t</sub> + ({b2:.4f})·Δ₁₂X₂<sub>,t</sub> + ({b3:.4f})·Δ₁₂X₃<sub>,t</sub> + û<sub>t</sub>
-        &nbsp;|&nbsp; <b>Θ (SMA₁₂)</b> = {fit_final['Theta']:.4f} &nbsp;|&nbsp; <b>σ</b> = {fit_final['sigma']:.2f} mm
-    </div>
-    """, unsafe_allow_html=True)
+    st.info(
+        f"**Persamaan Model Final ({n_total} Data):** "
+        f"Ŷₜ = Yₜ₋₁₂ + ({b1:.4f})·Δ₁₂X₁ₜ + ({b2:.4f})·Δ₁₂X₂ₜ + ({b3:.4f})·Δ₁₂X₃ₜ + ûₜ  |  "
+        f"**Θ (SMA₁₂)** = {fit_final['Theta']:.4f}  |  **σ** = {fit_final['sigma']:.2f} mm"
+    )
 
     df_fc = pd.DataFrame({
         "t": np.arange(n_total + 1, n_total + 13),
@@ -553,27 +471,24 @@ with tab1:
     fig_fc = go.Figure()
     fig_fc.add_trace(go.Scatter(
         x=df["Periode"], y=df["Y"], mode="lines+markers",
-        name="Data Historis", line=dict(color="#1e293b", width=2)
+        name="Data Historis", line=dict(width=2)
     ))
     fig_fc.add_trace(go.Scatter(
         x=periode_future, y=pred_future, mode="lines+markers",
-        name=f"Peramalan {tahun_target}", line=dict(color="#2563eb", width=2.5, dash="dash")
+        name=f"Peramalan {tahun_target}", line=dict(width=2.5, dash="dash")
     ))
     fig_fc.add_trace(go.Scatter(
         x=list(periode_future) + list(periode_future[::-1]),
         y=list(high_future) + list(low_future[::-1]),
-        fill="toself", fillcolor="rgba(37, 99, 235, 0.12)",
+        fill="toself", fillcolor="rgba(59, 130, 246, 0.15)",
         line=dict(color="rgba(255,255,255,0)"),
         name="Selang Kepercayaan 95%"
     ))
     fig_fc.update_layout(
         title=f"Historis & Proyeksi Curah Hujan Kota Surabaya ({tahun_target})",
         height=390, margin=dict(l=20, r=20, t=42, b=20),
-        hovermode="x unified", yaxis_title="Curah Hujan (mm)", xaxis_title="Periode",
-        plot_bgcolor="white"
+        hovermode="x unified", yaxis_title="Curah Hujan (mm)", xaxis_title="Periode"
     )
-    fig_fc.update_xaxes(showgrid=True, gridcolor="#f1f5f9")
-    fig_fc.update_yaxes(showgrid=True, gridcolor="#f1f5f9")
     st.plotly_chart(fig_fc, use_container_width=True)
 
     col_f1, col_f2 = st.columns([2.3, 1])
@@ -612,12 +527,10 @@ with tab2:
     })
 
     fig_ev = go.Figure()
-    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=Y_test, mode="lines+markers", name="Data Aktual", line=dict(color="#1e293b", width=2.2)))
-    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=pred_test, mode="lines+markers", name=f"Prediksi {model_aktif_nama}", line=dict(color="#2563eb", width=2.2)))
-    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=naive_test, mode="lines", name="Seasonal Naive", line=dict(color="#94a3b8", dash="dot")))
-    fig_ev.update_layout(height=360, margin=dict(l=20, r=20, t=20, b=20), hovermode="x unified", yaxis_title="Curah Hujan (mm)", plot_bgcolor="white")
-    fig_ev.update_xaxes(showgrid=True, gridcolor="#f1f5f9")
-    fig_ev.update_yaxes(showgrid=True, gridcolor="#f1f5f9")
+    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=Y_test, mode="lines+markers", name="Data Aktual", line=dict(width=2.2)))
+    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=pred_test, mode="lines+markers", name=f"Prediksi {model_aktif_nama}", line=dict(width=2.2)))
+    fig_ev.add_trace(go.Scatter(x=df_eval["Periode"], y=naive_test, mode="lines", name="Seasonal Naive", line=dict(dash="dot")))
+    fig_ev.update_layout(height=360, margin=dict(l=20, r=20, t=20, b=20), hovermode="x unified", yaxis_title="Curah Hujan (mm)")
     st.plotly_chart(fig_ev, use_container_width=True)
     st.dataframe(df_eval, use_container_width=True, hide_index=True)
 
@@ -662,16 +575,16 @@ with tab3:
 
     c_p1, c_p2 = st.columns(2)
     with c_p1:
-        fig_acf = px.bar(x=list(range(1, 13)), y=acf_vals, labels={"x": "Lag", "y": "ACF"}, title="Korelogram ACF Δ₁₂Y", color_discrete_sequence=["#2563eb"])
+        fig_acf = px.bar(x=list(range(1, 13)), y=acf_vals, labels={"x": "Lag", "y": "ACF"}, title="Korelogram ACF Δ₁₂Y")
         fig_acf.add_hline(y=batas, line_dash="dash", line_color="#dc2626")
         fig_acf.add_hline(y=-batas, line_dash="dash", line_color="#dc2626")
-        fig_acf.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10), plot_bgcolor="white")
+        fig_acf.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10))
         st.plotly_chart(fig_acf, use_container_width=True)
     with c_p2:
-        fig_pacf = px.bar(x=list(range(1, 13)), y=pacf_vals, labels={"x": "Lag", "y": "PACF"}, title="Korelogram PACF Δ₁₂Y", color_discrete_sequence=["#2563eb"])
+        fig_pacf = px.bar(x=list(range(1, 13)), y=pacf_vals, labels={"x": "Lag", "y": "PACF"}, title="Korelogram PACF Δ₁₂Y")
         fig_pacf.add_hline(y=batas, line_dash="dash", line_color="#dc2626")
         fig_pacf.add_hline(y=-batas, line_dash="dash", line_color="#dc2626")
-        fig_pacf.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10), plot_bgcolor="white")
+        fig_pacf.update_layout(height=300, margin=dict(l=10, r=10, t=40, b=10))
         st.plotly_chart(fig_pacf, use_container_width=True)
 
 with tab4:
